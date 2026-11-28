@@ -55,4 +55,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/check_keys.ps1
 - Генерация локализации: 232 ключа, ru/kk/en.
 - Все ключи, используемые в коде, присутствуют в таблице.
 - `Info.plist` разбирается как XML, схема БД и формат бэкапа соответствуют Android.
-- Компиляция SwiftUI на этой машине невозможна (нет macOS/Xcode), поэтому сборка проверяется только на macOS-раннере GitHub Actions.
+- Сборка: `xcodebuild archive` на macOS-раннере проходит, unsigned `.ipa` собирается (первый зелёный прогон — Actions run #3).
+- Запуск на устройстве, навигация и обмен бэкапом с Android ещё не проверялись.
