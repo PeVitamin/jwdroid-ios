@@ -1,0 +1,9 @@
+.DS_Store
+build/
+DerivedData/
+*.xcodeproj/
+*.xcworkspace/
+*.xcarchive
+*.ipa
+*.dSYM.zip
+xcuserdata/
