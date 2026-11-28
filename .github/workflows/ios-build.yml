@@ -5,8 +5,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -18,11 +22,13 @@ jobs:
           xcodebuild -showsdks | grep -i iphoneos || true
 
       - name: Generate Xcode project
+        id: gen
         run: |
           brew install xcodegen
           xcodegen generate
 
       - name: Archive (unsigned)
+        id: archive
         run: |
           set -o pipefail
           xcodebuild archive \
@@ -32,9 +38,10 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/JWDroid.xcarchive" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            | tee "$RUNNER_TEMP/archive.log"
+            2>&1 | tee "$RUNNER_TEMP/archive.log"
 
       - name: Package IPA
+        id: package
         run: |
           cd "$RUNNER_TEMP"
           mkdir -p Payload
@@ -47,3 +54,46 @@ jobs:
           name: JWDroid-ipa
           path: ${{ runner.temp }}/JWDroid.ipa
           if-no-files-found: error
+
+      - name: Collect build errors
+        if: failure()
+        run: |
+          LOG="$RUNNER_TEMP/archive.log"
+          mkdir -p ci
+          {
+            echo "run: $GITHUB_RUN_ID"
+            echo "commit: $GITHUB_SHA"
+            echo "step: failed"
+            echo
+            echo "=== errors ==="
+            if [ -f "$LOG" ]; then
+              grep -n -E "error:|fatal error|Undefined symbol|The following build commands failed" "$LOG" | head -100 || true
+            else
+              echo "(archive.log not created)"
+            fi
+            echo
+            echo "=== tail ==="
+            if [ -f "$LOG" ]; then tail -150 "$LOG"; fi
+          } > ci/build-error.txt
+          echo "wrote $(wc -c < ci/build-error.txt) bytes"
+          tail -40 ci/build-error.txt
+
+      - name: Publish log to repo
+        if: failure()
+        run: |
+          git config user.name "jwdroid-ci"
+          git config user.email "jwdroid-ci@users.noreply.github.com"
+          git add -f ci/build-error.txt
+          git commit -m "ci: лог ошибок сборки [skip ci]"
+          git push
+
+      - name: Clear old log on success
+        if: success()
+        run: |
+          if [ -f ci/build-error.txt ]; then
+            git config user.name "jwdroid-ci"
+            git config user.email "jwdroid-ci@users.noreply.github.com"
+            git rm -q ci/build-error.txt
+            git commit -m "ci: сборка прошла, лог ошибок удалён [skip ci]"
+            git push
+          fi
