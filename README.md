@@ -57,3 +57,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/check_keys.ps1
 - `Info.plist` разбирается как XML, схема БД и формат бэкапа соответствуют Android.
 - Сборка: `xcodebuild archive` на macOS-раннере проходит, unsigned `.ipa` собирается (первый зелёный прогон — Actions run #3).
 - Запуск на устройстве, навигация и обмен бэкапом с Android ещё не проверялись.
+
+## Обновления приложения
+
+Push-уведомления на бесплатном Apple ID невозможны, поэтому версия проверяется по файлу `update.json` в корне репозитория: при запуске приложение читает его с raw.githubusercontent.com и, если там версия выше установленной, показывает окно «Доступно обновление» со ссылкой на страницу сборок.
+
+Чтобы выпустить обновление:
+
+1. Поднять `CFBundleShortVersionString` / `CFBundleVersion` в `JWDroid/Info.plist`.
+2. Записать ту же версию и текст изменений в `update.json`.
+3. Push в `main` — Actions соберёт новый `.ipa`.
+4. Установить его через Sideloadly поверх старой версии (данные сохраняются).

@@ -369,7 +369,7 @@ struct TerritoryView: View {
         NavigationLink(value: Route.door(door.id)) {
             DoorSwatch(name: door.name, color1: door.color1, color2: door.color2, size: size)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .contextMenu { doorMenu(door) }
     }
 

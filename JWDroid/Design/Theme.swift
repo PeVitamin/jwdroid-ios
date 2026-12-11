@@ -72,7 +72,18 @@ enum Style {
     }
 }
 
+/// Answers a tap at once: no animation, so the finger gets feedback in the same frame.
+struct PressableStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(nil, value: configuration.isPressed)
+    }
+}
+
 /// Door swatch used in grids, lists and pickers: two triangles like TriangleButton on Android.
+/// Drawn with Canvas: cheaper than GeometryReader inside big lazy grids.
 struct DoorSwatch: View {
     let name: String
     let color1: Int
@@ -81,23 +92,23 @@ struct DoorSwatch: View {
 
     var body: some View {
         ZStack {
-            GeometryReader { geo in
-                Path { path in
-                    path.move(to: CGPoint(x: 0, y: 0))
-                    path.addLine(to: CGPoint(x: geo.size.width, y: 0))
-                    path.addLine(to: CGPoint(x: 0, y: geo.size.height))
-                    path.closeSubpath()
-                }
-                .fill(Palette.doorColor(color1))
+            Canvas { context, canvas in
+                var topLeft = Path()
+                topLeft.move(to: CGPoint(x: 0, y: 0))
+                topLeft.addLine(to: CGPoint(x: canvas.width, y: 0))
+                topLeft.addLine(to: CGPoint(x: 0, y: canvas.height))
+                topLeft.closeSubpath()
 
-                Path { path in
-                    path.move(to: CGPoint(x: geo.size.width, y: 0))
-                    path.addLine(to: CGPoint(x: geo.size.width, y: geo.size.height))
-                    path.addLine(to: CGPoint(x: 0, y: geo.size.height))
-                    path.closeSubpath()
-                }
-                .fill(Palette.doorColor(color2))
+                var bottomRight = Path()
+                bottomRight.move(to: CGPoint(x: canvas.width, y: 0))
+                bottomRight.addLine(to: CGPoint(x: canvas.width, y: canvas.height))
+                bottomRight.addLine(to: CGPoint(x: 0, y: canvas.height))
+                bottomRight.closeSubpath()
+
+                context.fill(topLeft, with: .color(Palette.doorColor(color1)))
+                context.fill(bottomRight, with: .color(Palette.doorColor(color2)))
             }
+            .allowsHitTesting(false)
 
             Text(name)
                 .font(.system(size: max(9, size * 0.4), weight: .semibold))

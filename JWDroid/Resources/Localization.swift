@@ -43,6 +43,10 @@ enum L {
     }
 
     static func t(_ key: String) -> String {
+        if let row = ExtraStrings.all[key] {
+            if let value = row[lang], !value.isEmpty { return value }
+            if let value = row["en"], !value.isEmpty { return value }
+        }
         if let row = StringsTable.all[key] {
             if let value = row[lang], !value.isEmpty { return value }
             if let value = row["en"], !value.isEmpty { return value }

@@ -1,10 +1,14 @@
 import SwiftUI
+import UIKit
 
 struct SettingsView: View {
     @EnvironmentObject private var settings: Settings
 
+    @StateObject private var updates = UpdateChecker.shared
+
     @State private var showAbout = false
     @State private var showChangelog = false
+    @State private var showCopied = false
 
     var body: some View {
         Form {
@@ -67,7 +71,31 @@ struct SettingsView: View {
                 }
             }
 
+            Section(L.t("menu_support_author")) {
+                Button {
+                    UIPasteboard.general.string = MainMenuView.supportPhone
+                    showCopied = true
+                } label: {
+                    HStack {
+                        Label("Kaspi", systemImage: "creditcard")
+                        Spacer()
+                        Text(MainMenuView.supportPhone)
+                            .foregroundStyle(Palette.textSecondary)
+                    }
+                }
+                .tint(Palette.textPrimary)
+
+                Link(destination: MainMenuView.siteURL) {
+                    Label(L.t("menu_site"), systemImage: "safari")
+                }
+            }
+
             Section {
+                Button {
+                    Task { await updates.manualCheck() }
+                } label: {
+                    Label(L.t("menu_check_updates"), systemImage: "arrow.triangle.2.circlepath")
+                }
                 Button {
                     showAbout = true
                 } label: {
@@ -86,6 +114,30 @@ struct SettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showAbout) { AboutView() }
         .sheet(isPresented: $showChangelog) { ChangelogView() }
+        .alert(L.t("support_copied"), isPresented: $showCopied) {
+            Button(L.t("btn_ok"), role: .cancel) {}
+        } message: {
+            Text(MainMenuView.supportPhone)
+        }
+        .alert(L.t("menu_check_updates"), isPresented: Binding(
+            get: { updates.manualMessage != nil },
+            set: { if !$0 { updates.manualMessage = nil } }
+        )) {
+            Button(L.t("btn_ok"), role: .cancel) { updates.manualMessage = nil }
+        } message: {
+            Text(updates.manualMessage ?? "")
+        }
+        .alert(L.t("update_available_title"), isPresented: Binding(
+            get: { updates.available != nil },
+            set: { if !$0 { updates.dismiss() } }
+        ), presenting: updates.available) { update in
+            Button(L.t("update_download")) { updates.openDownloadPage(update) }
+            Button(L.t("btn_later"), role: .cancel) { updates.dismiss() }
+        } message: { update in
+            Text(update.notes.isEmpty
+                 ? L.f("update_version_fmt", update.version, updates.currentVersion)
+                 : update.notes)
+        }
     }
 
     private func colorRow(_ title: String, value: Binding<Int>) -> some View {

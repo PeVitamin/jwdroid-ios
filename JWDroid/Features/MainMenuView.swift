@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Every screen reachable from the main menu.
 enum Route: Hashable {
@@ -21,10 +22,16 @@ struct MainMenuView: View {
     @EnvironmentObject private var settings: Settings
     @EnvironmentObject private var model: AppModel
 
+    @StateObject private var updates = UpdateChecker.shared
+
     @State private var path: [Route] = []
     @State private var showChangelog = false
     @State private var showAbout = false
+    @State private var showCopied = false
     @AppStorage("revision_notes_1_6") private var revisionNotesShown = false
+
+    static let supportPhone = "+7 708 245 7206"
+    static let siteURL = URL(string: "https://sites.google.com/view/jdroid/full-page-embed?authuser=1")!
 
     private struct Tile: Identifiable {
         let id: String
@@ -48,22 +55,51 @@ struct MainMenuView: View {
                         NavigationLink(value: tile.route) {
                             MenuTile(title: L.t(tile.id), systemImage: tile.icon)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressableStyle())
                     }
                 }
                 .padding(16)
+
+                VStack(spacing: 14) {
+                    Button {
+                        UIApplication.shared.open(Self.siteURL)
+                    } label: {
+                        Label(L.t("menu_site"), systemImage: "safari")
+                    }
+
+                    Button {
+                        UIPasteboard.general.string = Self.supportPhone
+                        showCopied = true
+                    } label: {
+                        VStack(spacing: 2) {
+                            Label(L.t("menu_support_author"), systemImage: "heart")
+                            Text(Self.supportPhone)
+                                .font(.caption)
+                                .foregroundStyle(Palette.textSecondary)
+                        }
+                    }
+                }
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Palette.accent)
+                .buttonStyle(PressableStyle())
+                .padding(.bottom, 24)
             }
             .background(Palette.background)
             .navigationTitle(L.t("app_name"))
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
+                // Settings stay one tap away: a direct gear button, not a hidden menu item.
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        path.append(.settings)
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel(L.t("title_preferences"))
+                }
+
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Button {
-                            path.append(.settings)
-                        } label: {
-                            Label(L.t("title_preferences"), systemImage: "gearshape")
-                        }
                         Button {
                             showAbout = true
                         } label: {
@@ -73,6 +109,23 @@ struct MainMenuView: View {
                             showChangelog = true
                         } label: {
                             Label(L.t("msg_revision_notes"), systemImage: "sparkles")
+                        }
+                        Button {
+                            Task { await updates.manualCheck() }
+                        } label: {
+                            Label(L.t("menu_check_updates"), systemImage: "arrow.triangle.2.circlepath")
+                        }
+                        Divider()
+                        Button {
+                            UIPasteboard.general.string = Self.supportPhone
+                            showCopied = true
+                        } label: {
+                            Label(L.t("menu_support_author"), systemImage: "heart")
+                        }
+                        Button {
+                            UIApplication.shared.open(Self.siteURL)
+                        } label: {
+                            Label(L.t("menu_site"), systemImage: "safari")
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle")
@@ -88,6 +141,33 @@ struct MainMenuView: View {
             .sheet(isPresented: $showChangelog) {
                 ChangelogView()
             }
+            .alert(L.t("support_copied"), isPresented: $showCopied) {
+                Button(L.t("btn_ok"), role: .cancel) {}
+            } message: {
+                Text(Self.supportPhone)
+            }
+            .alert(L.t("update_available_title"), isPresented: Binding(
+                get: { updates.available != nil },
+                set: { if !$0 { updates.dismiss() } }
+            ), presenting: updates.available) { update in
+                Button(L.t("update_download")) { updates.openDownloadPage(update) }
+                Button(L.t("btn_later"), role: .cancel) { updates.dismiss() }
+            } message: { update in
+                Text(update.notes.isEmpty
+                     ? L.f("update_version_fmt", update.version, updates.currentVersion)
+                     : update.notes)
+            }
+            .alert(L.t("menu_check_updates"), isPresented: Binding(
+                get: { updates.manualMessage != nil },
+                set: { if !$0 { updates.manualMessage = nil } }
+            )) {
+                Button(L.t("btn_ok"), role: .cancel) { updates.manualMessage = nil }
+            } message: {
+                Text(updates.manualMessage ?? "")
+            }
+        }
+        .task {
+            await updates.checkOnLaunch()
         }
         .onAppear {
             if !revisionNotesShown {
@@ -149,6 +229,6 @@ private struct MenuTile: View {
         .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
         .background(Palette.surface)
         .clipShape(RoundedRectangle(cornerRadius: Style.corner, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: Style.corner, style: .continuous))
     }
 }
-

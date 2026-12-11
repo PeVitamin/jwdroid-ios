@@ -136,15 +136,20 @@ struct HistogramBar: View {
     var height: CGFloat = 8
 
     var body: some View {
-        GeometryReader { geo in
-            HStack(spacing: 1) {
-                ForEach(Array(colors.enumerated()), id: \.offset) { _, color in
-                    Palette.doorColor(color)
-                }
+        Canvas { context, canvas in
+            guard !colors.isEmpty, canvas.width > 0 else { return }
+            let count = CGFloat(colors.count)
+            let spacing = count > 1 ? CGFloat(1) : 0
+            let segment = max(1, (canvas.width - spacing * (count - 1)) / count)
+            var x: CGFloat = 0
+            for color in colors {
+                let rect = CGRect(x: x, y: 0, width: segment, height: canvas.height)
+                context.fill(Path(roundedRect: rect, cornerRadius: 1),
+                             with: .color(Palette.doorColor(color)))
+                x += segment + spacing
             }
-            .frame(width: geo.size.width, height: height)
-            .clipShape(Capsule())
         }
+        .allowsHitTesting(false)
         .frame(height: height)
     }
 }
